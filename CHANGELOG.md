@@ -4,6 +4,14 @@ All notable changes to KubeVoIP are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- `SIPGateway.spec.ports` accepts integers or strings with an optional
+  `:UDP` / `:TCP` / `:ALL` suffix. Bare ports and `:ALL` still expand with
+  `spec.transports`; `:TCP` / `:UDP` override transports for that port. The
+  gateway Service and Kamailio Deployment now expose matching listen bindings
+  (including `containerPorts`).
+
 ## [0.6.9] - 2026-11-05
 
 ### Added

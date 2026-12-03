@@ -138,6 +138,42 @@ def test_gateway_service_exposes_configured_transports_and_ports():
         {"name": "sip-udp-5060", "port": 5060, "protocol": "UDP"},
         {"name": "sip-udp-5080", "port": 5080, "protocol": "UDP"},
     ]
+    service = build_gateway_service(
+        "home",
+        "test",
+        owner,
+        SIPGatewaySpec.model_validate(
+            {**base, "ports": [5060, "5061:TCP", "5062:ALL", "5063:UDP"]}
+        ),
+    )
+    assert service["spec"]["ports"] == [
+        {"name": "sip-udp-5060", "port": 5060, "protocol": "UDP"},
+        {"name": "sip-tcp-5060", "port": 5060, "protocol": "TCP"},
+        {"name": "sip-tcp-5061", "port": 5061, "protocol": "TCP"},
+        {"name": "sip-udp-5062", "port": 5062, "protocol": "UDP"},
+        {"name": "sip-tcp-5062", "port": 5062, "protocol": "TCP"},
+        {"name": "sip-udp-5063", "port": 5063, "protocol": "UDP"},
+    ]
+
+
+def test_gateway_deployment_exposes_container_ports_for_bindings():
+    owner = {**OWNER, "kind": "SIPGateway"}
+    spec = SIPGatewaySpec.model_validate(
+        {
+            "databaseSecretRef": {"name": "db"},
+            "networkProfileRef": {"name": "public"},
+            "mediaRelayRef": {"name": "home"},
+            "transports": ["udp"],
+            "ports": [5060, "5061:TCP"],
+        }
+    )
+    resources = build_gateway_resources("home", "test", owner, spec, "198.51.100.10", "10.0.0.10", ["udp:rtpengine:2223"])
+    deployment = next(item for item in resources if item["kind"] == "Deployment")
+    container = deployment["spec"]["template"]["spec"]["containers"][0]
+    assert container["ports"] == [
+        {"name": "sip-udp-5060", "containerPort": 5060, "protocol": "UDP"},
+        {"name": "sip-tcp-5061", "containerPort": 5061, "protocol": "TCP"},
+    ]
 
 
 def test_gateway_resources_do_not_mount_trunk_secrets():

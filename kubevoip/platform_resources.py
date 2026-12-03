@@ -271,8 +271,7 @@ def build_gateway_service(
                     "port": port,
                     "protocol": transport.upper(),
                 }
-                for port in spec.ports
-                for transport in spec.transports
+                for port, transport in spec.listen_bindings()
             ],
         },
     }
@@ -313,6 +312,14 @@ def build_gateway_resources(
                             "name": "kamailio",
                             "image": spec.image,
                             "envFrom": env,
+                            "ports": [
+                                {
+                                    "name": f"sip-{transport}-{port}",
+                                    "containerPort": port,
+                                    "protocol": transport.upper(),
+                                }
+                                for port, transport in spec.listen_bindings()
+                            ],
                             "volumeMounts": [{"name": "config", "mountPath": "/etc/kamailio/kamailio.cfg", "subPath": "kamailio.cfg"}],
                             "readinessProbe": {"exec": {"command": ["sh", "-c", "pgrep kamailio >/dev/null"]}, "periodSeconds": 10},
                         }

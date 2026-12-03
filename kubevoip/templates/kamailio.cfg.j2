@@ -8,14 +8,12 @@
 auto_aliases=no
 log_stderror=yes
 debug=2
-{% for port in ports %}
+{% for port in listen_ports %}
 alias=ADVERTISED_ADDR:{{ port }}
 alias=INTERNAL_ADDR:{{ port }}
 {% endfor %}
-{% for port in ports %}
-{% for transport in transports %}
+{% for port, transport in listen_bindings %}
 listen={{ transport }}:0.0.0.0:{{ port }} advertise ADVERTISED_ADDR:{{ port }}
-{% endfor %}
 {% endfor %}
 loadmodule "db_postgres.so"
 loadmodule "tm.so"
@@ -45,7 +43,7 @@ modparam("auth_db", "db_url", "__DBURL__")
 modparam("auth_db", "password_column", "ha1")
 modparam("auth_db", "calculate_ha1", 0)
 modparam("presence", "db_url", "__DBURL__")
-modparam("presence", "server_address", "sip:ADVERTISED_ADDR:{{ ports[0] }}")
+modparam("presence", "server_address", "sip:ADVERTISED_ADDR:{{ listen_ports[0] }}")
 modparam("presence", "subs_db_mode", 3)
 modparam("presence", "publ_cache", 0)
 modparam("presence_mwi", "default_expires", 3600)

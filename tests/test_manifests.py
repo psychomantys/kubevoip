@@ -25,6 +25,13 @@ def test_platform_crds_are_structural():
     assert "configMapRef" in spec_properties["envFrom"]["items"]["properties"]
     assert "secretRef" in spec_properties["envFrom"]["items"]["properties"]
 
+    sip_gateway = next(item for item in crds if item["spec"]["names"]["kind"] == "SIPGateway")
+    gateway_ports = sip_gateway["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"]["ports"]
+    assert gateway_ports["items"] == {"x-kubernetes-int-or-string": True}
+    assert gateway_ports["items"].get("type") != "integer"
+    assert gateway_ports["x-kubernetes-validations"]
+    assert "5060:TCP" in gateway_ports["x-kubernetes-validations"][0]["message"]
+
 
 def test_workflows_are_valid_yaml():
     for workflow in (ROOT / ".github/workflows").glob("*.yaml"):

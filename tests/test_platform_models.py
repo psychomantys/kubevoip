@@ -202,11 +202,56 @@ def test_gateway_ports_validation():
         "networkProfileRef": {"name": "public"},
         "mediaRelayRef": {"name": "home"},
     }
-    assert SIPGatewaySpec.model_validate(base).ports == [5060]
-    assert SIPGatewaySpec.model_validate({**base, "ports": [5060, 5080]}).ports == [5060, 5080]
-    for ports in ([], [5060, 5060], [0], [65536]):
+    default = SIPGatewaySpec.model_validate(base)
+    assert default.ports == [5060]
+    assert default.listen_bindings() == [(5060, "udp"), (5060, "tcp")]
+    assert default.listen_port_numbers() == [5060]
+    assert default.uses_tcp() is True
+
+    multi = SIPGatewaySpec.model_validate({**base, "ports": [5060, 5080]})
+    assert multi.ports == [5060, 5080]
+    assert multi.listen_bindings() == [(5060, "udp"), (5060, "tcp"), (5080, "udp"), (5080, "tcp")]
+
+    mixed = SIPGatewaySpec.model_validate(
+        {**base, "ports": [5060, "5061:TCP", "5062:ALL", "5063:UDP"]}
+    )
+    assert mixed.ports == [5060, "5061:TCP", "5062:ALL", "5063:UDP"]
+    assert mixed.listen_bindings() == [
+        (5060, "udp"),
+        (5060, "tcp"),
+        (5061, "tcp"),
+        (5062, "udp"),
+        (5062, "tcp"),
+        (5063, "udp"),
+    ]
+    assert mixed.listen_port_numbers() == [5060, 5061, 5062, 5063]
+
+    override = SIPGatewaySpec.model_validate(
+        {**base, "transports": ["udp"], "ports": ["5061:TCP", "5063:udp"]}
+    )
+    assert override.listen_bindings() == [(5061, "tcp"), (5063, "udp")]
+    assert override.uses_tcp() is True
+
+    all_string = SIPGatewaySpec.model_validate({**base, "ports": ["5060:ALL"]})
+    assert all_string.listen_bindings() == [(5060, "udp"), (5060, "tcp")]
+
+    for ports in (
+        [],
+        [5060, 5060],
+        [0],
+        [65536],
+        ["5060:TLS"],
+        ["5060:TCP:extra"],
+        ["not-a-port"],
+        ["5060\nlisten=udp:0.0.0.0:22"],
+        [5060, "5060:UDP"],
+        ["5060:ALL", "5060:TCP"],
+    ):
         with pytest.raises(ValidationError):
             SIPGatewaySpec.model_validate({**base, "ports": ports})
+
+    with pytest.raises(ValidationError):
+        SIPGatewaySpec.model_validate({**base, "transports": ["udp"], "ports": [5060, "5060:UDP"]})
 
 
 def test_gateway_homer_capture_validation():
