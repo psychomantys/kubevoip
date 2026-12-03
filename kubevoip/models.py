@@ -413,6 +413,28 @@ class VoicemailMailboxSpec(Model):
     fallback: VoicemailFallbackSpec = Field(default_factory=VoicemailFallbackSpec)
 
 
+PORT_ENTRY_RE = re.compile(r"^(\d+)(?::(udp|tcp|all))?$", re.IGNORECASE)
+
+
+def parse_gateway_port_entry(value: int | str) -> tuple[int, Literal["udp", "tcp", "all"]]:
+    if isinstance(value, bool):
+        raise ValueError("ports entries must be integers or strings like '5060:TCP'")
+    if isinstance(value, int):
+        port = value
+        protocol: Literal["udp", "tcp", "all"] = "all"
+    elif isinstance(value, str):
+        match = PORT_ENTRY_RE.fullmatch(value.strip())
+        if match is None:
+            raise ValueError("ports entries must be integers or strings like '5060:TCP'")
+        port = int(match.group(1))
+        protocol = (match.group(2) or "all").lower()  # type: ignore[assignment]
+    else:
+        raise ValueError("ports entries must be integers or strings like '5060:TCP'")
+    if port < 1 or port > 65535:
+        raise ValueError("ports must be between 1 and 65535")
+    return port, protocol
+
+
 class SIPGatewaySpec(Model):
     replicas: int = Field(default=1, ge=1, le=32)
     image: str = Field(default=DEFAULT_KAMAILIO_IMAGE, min_length=1)
@@ -422,7 +444,7 @@ class SIPGatewaySpec(Model):
     external_address: str | None = Field(default=None, alias="externalAddress", min_length=1)
     internal_address: str | None = Field(default=None, alias="internalAddress", min_length=1)
     transports: list[Literal["udp", "tcp"]] = Field(default_factory=lambda: ["udp", "tcp"], min_length=1, max_length=2)
-    ports: list[int] = Field(default_factory=lambda: [5060], min_length=1, max_length=16)
+    ports: list[int | str] = Field(default_factory=lambda: [5060], min_length=1, max_length=16)
     service: ServiceSpec = Field(default_factory=ServiceSpec)
     observability: ObservabilitySpec = Field(default_factory=ObservabilitySpec)
     fix: SIPGatewayFixSpec = Field(default_factory=SIPGatewayFixSpec)
@@ -439,15 +461,44 @@ class SIPGatewaySpec(Model):
 
     @field_validator("ports")
     @classmethod
-    def validate_ports(cls, value: list[int]) -> list[int]:
-        if any(port < 1 or port > 65535 for port in value):
-            raise ValueError("ports must be between 1 and 65535")
-        if len(set(value)) != len(value):
-            raise ValueError("ports must be unique")
+    def validate_ports(cls, value: list[int | str]) -> list[int | str]:
+        for entry in value:
+            parse_gateway_port_entry(entry)
         return value
 
     @model_validator(mode="after")
     def validate_service(self) -> "SIPGatewaySpec":
         if self.service.type == "NodePort":
             raise ValueError("SIPGateway supports only ClusterIP and LoadBalancer Services")
+        # Eagerly expand so duplicate bindings fail at validation time.
+        self.listen_bindings()
         return self
+
+    def listen_bindings(self) -> list[tuple[int, Literal["udp", "tcp"]]]:
+        bindings: list[tuple[int, Literal["udp", "tcp"]]] = []
+        seen: set[tuple[int, Literal["udp", "tcp"]]] = set()
+        for entry in self.ports:
+            port, protocol = parse_gateway_port_entry(entry)
+            if protocol == "all":
+                transports: list[Literal["udp", "tcp"]] = list(self.transports)
+            else:
+                transports = [protocol]
+            for transport in transports:
+                binding = (port, transport)
+                if binding in seen:
+                    raise ValueError(f"duplicate listen binding {transport.upper()}/{port}")
+                seen.add(binding)
+                bindings.append(binding)
+        return bindings
+
+    def listen_port_numbers(self) -> list[int]:
+        ports: list[int] = []
+        seen: set[int] = set()
+        for port, _transport in self.listen_bindings():
+            if port not in seen:
+                seen.add(port)
+                ports.append(port)
+        return ports
+
+    def uses_tcp(self) -> bool:
+        return any(transport == "tcp" for _port, transport in self.listen_bindings())

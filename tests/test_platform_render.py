@@ -272,6 +272,7 @@ def test_kamailio_listens_on_configured_transports_and_ports():
     assert "if (proto == TCP)" in rendered
     assert 'record_route_preset("10.0.0.10:$Rp;r2=on", "198.51.100.10:$Rp;transport=tcp;r2=on")' in rendered
     assert 'record_route_preset("198.51.100.10:$Rp;r2=on", "10.0.0.10:$Rp;transport=tcp;r2=on")' in rendered
+    assert 'modparam("presence", "server_address", "sip:ADVERTISED_ADDR:5060")' in rendered
 
     multi = SIPGatewaySpec.model_validate(
         {**gateway_spec().model_dump(by_alias=True), "transports": ["udp"], "ports": [5060, 5080]}
@@ -307,6 +308,30 @@ def test_kamailio_listens_on_configured_transports_and_ports():
     )
     assert 'append_hf("Contact: <sip:asterisk@" + ADVERTISED_ADDR + ":5080>\\r\\n");' in rendered
     assert 'modparam("presence", "server_address", "sip:ADVERTISED_ADDR:5080")' in rendered
+
+    mixed = SIPGatewaySpec.model_validate(
+        {
+            **gateway_spec().model_dump(by_alias=True),
+            "transports": ["udp"],
+            "ports": [5060, "5061:TCP", "5062:ALL", "5063:UDP"],
+        }
+    )
+    rendered = render_kamailio_config(mixed, "home", "test", "198.51.100.10", "10.0.0.10", ["udp:rtpengine:2223"])
+    assert "alias=ADVERTISED_ADDR:5060" in rendered
+    assert "alias=ADVERTISED_ADDR:5061" in rendered
+    assert "alias=ADVERTISED_ADDR:5062" in rendered
+    assert "alias=ADVERTISED_ADDR:5063" in rendered
+    assert "listen=udp:0.0.0.0:5060 advertise ADVERTISED_ADDR:5060" in rendered
+    assert "listen=tcp:0.0.0.0:5061 advertise ADVERTISED_ADDR:5061" in rendered
+    assert "listen=udp:0.0.0.0:5062 advertise ADVERTISED_ADDR:5062" in rendered
+    assert "listen=udp:0.0.0.0:5063 advertise ADVERTISED_ADDR:5063" in rendered
+    assert "listen=tcp:0.0.0.0:5060" not in rendered
+    assert "listen=tcp:0.0.0.0:5062" not in rendered
+    assert "listen=tcp:0.0.0.0:5063" not in rendered
+    assert "if (proto == TCP)" in rendered
+    assert "transport=tcp" in rendered
+    assert 'modparam("presence", "server_address", "sip:ADVERTISED_ADDR:5060")' in rendered
+    assert "5061:TCP" not in rendered
 
 
 def test_kamailio_uses_single_record_route_when_addresses_match():
