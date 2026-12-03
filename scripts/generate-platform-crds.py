@@ -162,6 +162,7 @@ persistent_volume_claim_volume_source = obj(
     {"claimName": name, "readOnly": {"type": "boolean"}},
     ("claimName",),
 )
+# Source/name checks live in AsteriskPoolSpec (CEL array rules exceed the CRD budget).
 volume = obj(
     {
         "name": name,
@@ -171,14 +172,7 @@ volume = obj(
         "persistentVolumeClaim": persistent_volume_claim_volume_source,
     },
     ("name",),
-) | {
-    "x-kubernetes-validations": [
-        {
-            "rule": "has(self.configMap) || has(self.secret) || has(self.emptyDir) || has(self.persistentVolumeClaim)",
-            "message": "volume requires configMap, secret, emptyDir, or persistentVolumeClaim",
-        }
-    ]
-}
+)
 volume_mount = obj(
     {
         "name": name,
@@ -352,8 +346,8 @@ SPECS = {
             "rtp": asterisk_config_overlay,
             "env": array(env_var),
             "envFrom": array(env_from_source),
-            "extraVolumes": array(volume),
-            "extraVolumeMounts": array(volume_mount),
+            "extraVolumes": array(volume, maxItems=32),
+            "extraVolumeMounts": array(volume_mount, maxItems=64),
             "service": obj(
                 {
                     "annotations": {"type": "object", "additionalProperties": string()},
@@ -366,15 +360,7 @@ SPECS = {
             {
                 "rule": "!has(self.applications) || !has(self.applications.voicemail) || !self.applications.voicemail.enabled || has(self.databaseSecretRef)",
                 "message": "voicemail requires databaseSecretRef",
-            },
-            {
-                "rule": "!has(self.extraVolumes) || self.extraVolumes.all(v, v.name != 'config')",
-                "message": 'extraVolumes name "config" is reserved',
-            },
-            {
-                "rule": "!has(self.extraVolumeMounts) || self.extraVolumeMounts.all(m, has(self.extraVolumes) && self.extraVolumes.exists(v, v.name == m.name))",
-                "message": "extraVolumeMounts name must match an extraVolumes name",
-            },
+            }
         ]
     },
     "VoicemailMailbox": obj(
