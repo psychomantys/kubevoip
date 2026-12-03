@@ -155,13 +155,26 @@ Normal changes to SIP users, trunks, routes, scopes, policies, caller ID, and
 digest credentials update PostgreSQL and do not roll Kamailio pods. Static
 gateway/network changes can still roll pods.
 
-`SIPGateway.spec.transports` selects the SIP transports Kamailio accepts. It
-defaults to `["udp", "tcp"]`. `SIPGateway.spec.ports` selects the SIP listen
-ports and defaults to `[5060]`. The gateway Service exposes one Service port for
-each transport and port combination. A LoadBalancer Service that carries both
-UDP and TCP needs a Kubernetes version and load balancer implementation with
-mixed-protocol support (Kubernetes 1.26 or newer); set `transports: ["udp"]` if
-yours does not.
+`SIPGateway.spec.transports` selects the default SIP transports Kamailio accepts.
+It defaults to `["udp", "tcp"]`. `SIPGateway.spec.ports` selects the SIP listen
+ports and defaults to `[5060]`. Each ports entry may be an integer or a string
+with an optional protocol suffix:
+
+```yaml
+ports:
+  - 5060            # ALL — expand using spec.transports
+  - "5061:TCP"      # TCP only (overrides transports for this port)
+  - "5062:ALL"      # same as a bare port
+  - "5063:UDP"      # UDP only
+```
+
+Bare ports and `:ALL` expand with `spec.transports`. `:TCP` and `:UDP` bind
+only that protocol for that port, even when it is absent from `transports`. The
+gateway Service and Kamailio containerPorts expose one entry per resolved
+`(port, protocol)` binding. A LoadBalancer Service that carries both UDP and
+TCP needs a Kubernetes version and load balancer implementation with
+mixed-protocol support (Kubernetes 1.26 or newer); set `transports: ["udp"]`
+and avoid TCP port overrides if yours does not.
 
 Forwarding needs the same public and private port numbers. Send each enabled
 transport and port to the Kamailio address. Send each RTPengine replica's assigned range to that

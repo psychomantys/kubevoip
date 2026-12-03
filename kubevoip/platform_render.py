@@ -101,7 +101,7 @@ def render_kamailio_config(
 
         def preset(outbound: str, inbound: str) -> str:
             line = f'record_route_preset("{outbound}:$Rp;r2=on", "{inbound}:$Rp;r2=on");'
-            if "tcp" not in spec.transports:
+            if not spec.uses_tcp():
                 return line
             tcp_line = f'record_route_preset("{outbound}:$Rp;r2=on", "{inbound}:$Rp;transport=tcp;r2=on");'
             return f"if (proto == TCP) {{ {tcp_line} }} else {{ {line} }}"
@@ -193,8 +193,8 @@ def render_kamailio_config(
         internal_address_aliases=internal_aliases,
         local_networks=networks,
         auth_realm=gateway_name,
-        transports=spec.transports,
-        ports=spec.ports,
+        listen_bindings=spec.listen_bindings(),
+        listen_ports=spec.listen_port_numbers(),
         relay_sockets=relay_sockets,
         namespace=kamailio_string(namespace),
         gateway_name=kamailio_string(gateway_name),

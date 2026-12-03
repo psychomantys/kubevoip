@@ -8,7 +8,7 @@
 auto_aliases=no
 log_stderror=yes
 debug=2
-{% for port in ports %}
+{% for port in listen_ports %}
 alias=ADVERTISED_ADDR:{{ port }}
 alias=INTERNAL_ADDR:{{ port }}
 {% for alias_ip in external_address_aliases %}
@@ -20,10 +20,8 @@ alias={{ alias_ip }}:{{ port }}
 {% endif %}
 {% endfor %}
 {% endfor %}
-{% for port in ports %}
-{% for transport in transports %}
+{% for port, transport in listen_bindings %}
 listen={{ transport }}:0.0.0.0:{{ port }} advertise ADVERTISED_ADDR:{{ port }}
-{% endfor %}
 {% endfor %}
 loadmodule "db_postgres.so"
 loadmodule "tm.so"
@@ -60,7 +58,7 @@ modparam("auth_db", "db_url", "__DBURL__")
 modparam("auth_db", "password_column", "ha1")
 modparam("auth_db", "calculate_ha1", 0)
 modparam("presence", "db_url", "__DBURL__")
-modparam("presence", "server_address", "sip:ADVERTISED_ADDR:{{ ports[0] }}")
+modparam("presence", "server_address", "sip:ADVERTISED_ADDR:{{ listen_ports[0] }}")
 modparam("presence", "subs_db_mode", 3)
 modparam("presence", "publ_cache", 0)
 modparam("presence_mwi", "default_expires", 3600)
@@ -797,7 +795,7 @@ onreply_route[MANAGE_REPLY] {
 {% if aggressive_sbc_private_contact %}
   if (status =~ "2[0-9][0-9]" && $dlg_var(sbc_trunk) == "1" && $sht(calleedu=>$ci) != $null && $sht(calleedu=>$ci) != "") {
     remove_hf("Contact");
-    append_hf("Contact: <sip:asterisk@" + ADVERTISED_ADDR + ":{{ ports[0] }}>\r\n");
+    append_hf("Contact: <sip:asterisk@" + ADVERTISED_ADDR + ":{{ listen_ports[0] }}>\r\n");
     xlog("L_INFO", "kubevoip_sip_event namespace={{ namespace }} gateway={{ gateway_name }} stage=contact_rewritten call_id=$ci status=$rs\n");
   }
 {% endif %}
