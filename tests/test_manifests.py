@@ -27,10 +27,9 @@ def test_platform_crds_are_structural():
 
     sip_gateway = next(item for item in crds if item["spec"]["names"]["kind"] == "SIPGateway")
     gateway_ports = sip_gateway["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]["spec"]["properties"]["ports"]
-    assert gateway_ports["items"] == {"x-kubernetes-int-or-string": True}
+    assert gateway_ports["items"] == {"x-kubernetes-int-or-string": True, "maxLength": 12}
     assert gateway_ports["items"].get("type") != "integer"
-    assert gateway_ports["x-kubernetes-validations"]
-    assert "5060:TCP" in gateway_ports["x-kubernetes-validations"][0]["message"]
+    assert gateway_ports.get("x-kubernetes-validations") is None
 
 
 def test_workflows_are_valid_yaml():
