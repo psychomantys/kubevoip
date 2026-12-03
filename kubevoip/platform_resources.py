@@ -239,11 +239,17 @@ def build_asterisk_pool_resources(
                             "image": spec.image,
                             "env": env,
                             **({"envFrom": env_from} if env_from else {}),
-                            "volumeMounts": [_asterisk_config_mount(filename) for filename in configs],
+                            "volumeMounts": [
+                                *[_asterisk_config_mount(filename) for filename in configs],
+                                *[item.model_dump(by_alias=True, exclude_none=True) for item in spec.extra_volume_mounts],
+                            ],
                             "readinessProbe": {"exec": {"command": ["asterisk", "-rx", "core show uptime"]}, "periodSeconds": 10},
                         }
                     ],
-                    "volumes": [{"name": "config", "secret": {"secretName": f"{base}-config"}}],
+                    "volumes": [
+                        {"name": "config", "secret": {"secretName": f"{base}-config"}},
+                        *[item.model_dump(by_alias=True, exclude_none=True) for item in spec.extra_volumes],
+                    ],
                 },
             },
         },

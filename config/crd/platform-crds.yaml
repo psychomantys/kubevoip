@@ -675,6 +675,86 @@ spec:
                   x-kubernetes-validations:
                   - rule: has(self.configMapRef) || has(self.secretRef)
                     message: envFrom requires configMapRef or secretRef
+              extraVolumes:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: *id001
+                    configMap:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        optional:
+                          type: boolean
+                        defaultMode:
+                          type: integer
+                        items:
+                          type: array
+                          items: &id003
+                            type: object
+                            properties:
+                              key: *id001
+                              path: *id001
+                              mode:
+                                type: integer
+                            required:
+                            - key
+                            - path
+                    secret:
+                      type: object
+                      properties:
+                        secretName:
+                          type: string
+                        optional:
+                          type: boolean
+                        defaultMode:
+                          type: integer
+                        items:
+                          type: array
+                          items: *id003
+                    emptyDir:
+                      type: object
+                      properties:
+                        medium:
+                          type: string
+                        sizeLimit:
+                          type: string
+                    persistentVolumeClaim:
+                      type: object
+                      properties:
+                        claimName: *id001
+                        readOnly:
+                          type: boolean
+                      required:
+                      - claimName
+                  required:
+                  - name
+                  x-kubernetes-validations:
+                  - rule: has(self.configMap) || has(self.secret) || has(self.emptyDir)
+                      || has(self.persistentVolumeClaim)
+                    message: volume requires configMap, secret, emptyDir, or persistentVolumeClaim
+              extraVolumeMounts:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: *id001
+                    mountPath: *id001
+                    readOnly:
+                      type: boolean
+                    subPath:
+                      type: string
+                    subPathExpr:
+                      type: string
+                    mountPropagation:
+                      type: string
+                    recursiveReadOnly:
+                      type: string
+                  required:
+                  - name
+                  - mountPath
               service:
                 type: object
                 properties:
@@ -686,6 +766,12 @@ spec:
             - rule: '!has(self.applications) || !has(self.applications.voicemail)
                 || !self.applications.voicemail.enabled || has(self.databaseSecretRef)'
               message: voicemail requires databaseSecretRef
+            - rule: '!has(self.extraVolumes) || self.extraVolumes.all(v, v.name !=
+                ''config'')'
+              message: extraVolumes name "config" is reserved
+            - rule: '!has(self.extraVolumeMounts) || self.extraVolumeMounts.all(m,
+                has(self.extraVolumes) && self.extraVolumes.exists(v, v.name == m.name))'
+              message: extraVolumeMounts name must match an extraVolumes name
           status:
             type: object
             x-kubernetes-preserve-unknown-fields: true

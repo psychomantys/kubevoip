@@ -40,5 +40,11 @@ def test_export_docs_reference_renders_nested_spec_fields() -> None:
     assert "`spec.pjsip.override`" in content
     assert "`spec.rtp.extra`" in content
     assert "### AsteriskPool extensions.conf" in content
+    assert "### AsteriskPool extra volumes" in content
+    assert "### AsteriskPool extra volume mounts" in content
+    assert "`spec.extraVolumes`" in content
+    assert "`spec.extraVolumes[].name`" in content
+    assert "`spec.extraVolumeMounts`" in content
+    assert "`spec.extraVolumeMounts[].mountPath`" in content
     assert "`spec.trunks`" not in content
     assert "`spec.routes`" not in content

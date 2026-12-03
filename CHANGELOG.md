@@ -4,6 +4,13 @@ All notable changes to KubeVoIP are documented in this file.
 
 ## Unreleased
 
+### Added
+
+- AsteriskPool `spec.extraVolumes` and `spec.extraVolumeMounts` accept
+  Kubernetes core/v1-shaped Volume / VolumeMount objects and append them to the
+  Asterisk StatefulSet after the operator-managed `config` Secret. The volume
+  name `config` remains reserved.
+
 ## [0.6.8] - 2026-06-26
 
 ### Changed

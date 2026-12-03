@@ -15,6 +15,17 @@ spec:
   service:
     annotations:
       kubevoip.com/example: pool
+  # Extra volumes/mounts are core/v1-shaped and append after the operator config Secret.
+  # The volume name "config" is reserved.
+  extraVolumes:
+    - name: agi-scripts
+      configMap:
+        name: agi-scripts
+  extraVolumeMounts:
+    - name: agi-scripts
+      mountPath: /var/lib/asterisk/agi-bin/resolve.agi
+      subPath: resolve.agi
+      readOnly: true
   extensions:
     extra: |
       exten => 601,1,Answer()
