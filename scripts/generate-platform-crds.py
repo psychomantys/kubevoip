@@ -354,24 +354,12 @@ SPECS = {
                 default=["udp", "tcp"],
                 **{"x-kubernetes-list-type": "set"},
             ),
+            # Format/range checks live in SIPGatewaySpec (CEL regex cost exceeds the CRD budget).
             "ports": array(
-                int_or_string(),
+                int_or_string(maxLength=12),
                 minItems=1,
                 maxItems=16,
                 default=[5060],
-                **{
-                    "x-kubernetes-validations": [
-                        {
-                            "rule": (
-                                "self.all(p, type(p) == int "
-                                "? (p >= 1 && p <= 65535) "
-                                ": (p.matches('^[0-9]+(:[Uu][Dd][Pp]|:[Tt][Cc][Pp]|:[Aa][Ll][Ll])?$') "
-                                "&& int(p.split(':')[0]) >= 1 && int(p.split(':')[0]) <= 65535))"
-                            ),
-                            "message": "ports must be 1-65535 or strings like '5060:TCP'",
-                        }
-                    ]
-                },
             ),
             "service": service,
             "observability": observability,
