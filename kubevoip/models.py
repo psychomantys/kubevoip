@@ -201,6 +201,62 @@ class EnvFromSource(Model):
         return self
 
 
+class KeyToPath(Model):
+    key: str = Field(min_length=1)
+    path: str = Field(min_length=1)
+    mode: int | None = None
+
+
+class ConfigMapVolumeSource(Model):
+    name: str | None = None
+    optional: bool | None = None
+    default_mode: int | None = Field(default=None, alias="defaultMode")
+    items: list[KeyToPath] | None = None
+
+
+class SecretVolumeSource(Model):
+    secret_name: str | None = Field(default=None, alias="secretName")
+    optional: bool | None = None
+    default_mode: int | None = Field(default=None, alias="defaultMode")
+    items: list[KeyToPath] | None = None
+
+
+class EmptyDirVolumeSource(Model):
+    medium: str | None = None
+    size_limit: str | None = Field(default=None, alias="sizeLimit")
+
+
+class PersistentVolumeClaimVolumeSource(Model):
+    claim_name: str = Field(alias="claimName", min_length=1)
+    read_only: bool | None = Field(default=None, alias="readOnly")
+
+
+class Volume(Model):
+    name: str = Field(min_length=1)
+    config_map: ConfigMapVolumeSource | None = Field(default=None, alias="configMap")
+    secret: SecretVolumeSource | None = None
+    empty_dir: EmptyDirVolumeSource | None = Field(default=None, alias="emptyDir")
+    persistent_volume_claim: PersistentVolumeClaimVolumeSource | None = Field(
+        default=None, alias="persistentVolumeClaim"
+    )
+
+    @model_validator(mode="after")
+    def validate_source(self) -> "Volume":
+        if not self.config_map and not self.secret and not self.empty_dir and not self.persistent_volume_claim:
+            raise ValueError("volume requires configMap, secret, emptyDir, or persistentVolumeClaim")
+        return self
+
+
+class VolumeMount(Model):
+    name: str = Field(min_length=1)
+    mount_path: str = Field(alias="mountPath", min_length=1)
+    read_only: bool | None = Field(default=None, alias="readOnly")
+    sub_path: str | None = Field(default=None, alias="subPath")
+    sub_path_expr: str | None = Field(default=None, alias="subPathExpr")
+    mount_propagation: str | None = Field(default=None, alias="mountPropagation")
+    recursive_read_only: str | None = Field(default=None, alias="recursiveReadOnly")
+
+
 class AsteriskConfigOverlay(Model):
     extra: str | None = None
     override: str | None = None
@@ -220,12 +276,27 @@ class AsteriskPoolSpec(Model):
     rtp: AsteriskConfigOverlay = Field(default_factory=AsteriskConfigOverlay)
     env: list[EnvVar] = Field(default_factory=list)
     env_from: list[EnvFromSource] = Field(default_factory=list, alias="envFrom")
+    extra_volumes: list[Volume] = Field(default_factory=list, alias="extraVolumes")
+    extra_volume_mounts: list[VolumeMount] = Field(default_factory=list, alias="extraVolumeMounts")
     service: AsteriskPoolServiceSpec = Field(default_factory=AsteriskPoolServiceSpec)
 
     @model_validator(mode="after")
     def validate_voicemail_database(self) -> "AsteriskPoolSpec":
         if self.applications.voicemail.enabled and not self.database_secret_ref:
             raise ValueError("voicemail requires databaseSecretRef")
+        return self
+
+    @model_validator(mode="after")
+    def validate_extra_volumes(self) -> "AsteriskPoolSpec":
+        names = [volume.name for volume in self.extra_volumes]
+        if "config" in names:
+            raise ValueError('extraVolumes name "config" is reserved')
+        if len(names) != len(set(names)):
+            raise ValueError("extraVolumes names must be unique")
+        known = set(names)
+        for mount in self.extra_volume_mounts:
+            if mount.name not in known:
+                raise ValueError(f'extraVolumeMounts name "{mount.name}" must match an extraVolumes name')
         return self
 
 

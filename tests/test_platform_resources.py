@@ -420,3 +420,37 @@ def test_asterisk_pool_applies_service_annotations():
         "kubevoip.com/example": "pool",
     }
     assert "annotations" not in services["apps-asterisk-pool-headless"]["metadata"]
+
+
+def test_asterisk_pool_appends_extra_volumes_and_mounts():
+    from kubernetes.client import V1VolumeMount
+
+    owner = {**OWNER, "kind": "AsteriskPool"}
+    spec = AsteriskPoolSpec.model_validate(
+        {
+            "extraVolumes": [{"name": "agi-scripts", "configMap": {"name": "agi-scripts"}}],
+            "extraVolumeMounts": [
+                {
+                    "name": "agi-scripts",
+                    "mountPath": "/var/lib/asterisk/agi-bin/resolve.agi",
+                    "subPath": "resolve.agi",
+                    "readOnly": True,
+                }
+            ],
+        }
+    )
+    resources = build_asterisk_pool_resources("apps", "test", owner, spec)
+    pod_spec = next(item for item in resources if item["kind"] == "StatefulSet")["spec"]["template"]["spec"]
+    volumes = pod_spec["volumes"]
+    mounts = pod_spec["containers"][0]["volumeMounts"]
+
+    assert volumes[0] == {"name": "config", "secret": {"secretName": "apps-asterisk-pool-config"}}
+    assert volumes[-1] == {"name": "agi-scripts", "configMap": {"name": "agi-scripts"}}
+    assert all(mount["name"] == "config" for mount in mounts[:-1])
+    assert mounts[-1] == {
+        "name": "agi-scripts",
+        "mountPath": "/var/lib/asterisk/agi-bin/resolve.agi",
+        "subPath": "resolve.agi",
+        "readOnly": True,
+    }
+    assert set(mounts[-1]).issubset(set(V1VolumeMount.attribute_map.values()))

@@ -433,6 +433,51 @@ def test_asterisk_pool_parses_service_annotations():
         AsteriskPoolSpec.model_validate({"service": {"type": "LoadBalancer"}})
 
 
+def test_asterisk_pool_parses_extra_volumes_and_mounts():
+    spec = AsteriskPoolSpec.model_validate(
+        {
+            "extraVolumes": [
+                {"name": "agi-scripts", "configMap": {"name": "agi-scripts"}},
+                {"name": "scratch", "emptyDir": {}},
+            ],
+            "extraVolumeMounts": [
+                {
+                    "name": "agi-scripts",
+                    "mountPath": "/var/lib/asterisk/agi-bin/resolve.agi",
+                    "subPath": "resolve.agi",
+                    "readOnly": True,
+                },
+                {"name": "scratch", "mountPath": "/tmp/scratch"},
+            ],
+        }
+    )
+    assert spec.extra_volumes[0].name == "agi-scripts"
+    assert spec.extra_volumes[0].config_map.name == "agi-scripts"
+    assert spec.extra_volumes[1].empty_dir is not None
+    assert spec.extra_volume_mounts[0].mount_path == "/var/lib/asterisk/agi-bin/resolve.agi"
+    assert spec.extra_volume_mounts[0].sub_path == "resolve.agi"
+    assert spec.extra_volume_mounts[0].read_only is True
+    with pytest.raises(ValidationError):
+        AsteriskPoolSpec.model_validate({"extraVolumes": [{"name": "x", "unknown": True}]})
+    with pytest.raises(ValidationError):
+        AsteriskPoolSpec.model_validate({"extraVolumes": [{"name": "x"}]})
+    with pytest.raises(ValidationError):
+        AsteriskPoolSpec.model_validate({"extraVolumes": [{"name": "config", "emptyDir": {}}]})
+    with pytest.raises(ValidationError):
+        AsteriskPoolSpec.model_validate(
+            {
+                "extraVolumes": [
+                    {"name": "dup", "emptyDir": {}},
+                    {"name": "dup", "secret": {"secretName": "s"}},
+                ]
+            }
+        )
+    with pytest.raises(ValidationError):
+        AsteriskPoolSpec.model_validate(
+            {"extraVolumeMounts": [{"name": "missing", "mountPath": "/data"}]}
+        )
+
+
 def test_voicemail_mailbox_validates_email_and_fallback():
     spec = VoicemailMailboxSpec.model_validate(
         {

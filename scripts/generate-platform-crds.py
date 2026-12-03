@@ -152,6 +152,57 @@ env_from_source = obj(
         }
     ]
 }
+key_to_path = obj({"key": name, "path": name, "mode": integer()}, ("key", "path"))
+config_map_volume_source = obj(
+    {
+        "name": string(),
+        "optional": {"type": "boolean"},
+        "defaultMode": integer(),
+        "items": array(key_to_path),
+    }
+)
+secret_volume_source = obj(
+    {
+        "secretName": string(),
+        "optional": {"type": "boolean"},
+        "defaultMode": integer(),
+        "items": array(key_to_path),
+    }
+)
+empty_dir_volume_source = obj({"medium": string(), "sizeLimit": string()})
+persistent_volume_claim_volume_source = obj(
+    {"claimName": name, "readOnly": {"type": "boolean"}},
+    ("claimName",),
+)
+volume = obj(
+    {
+        "name": name,
+        "configMap": config_map_volume_source,
+        "secret": secret_volume_source,
+        "emptyDir": empty_dir_volume_source,
+        "persistentVolumeClaim": persistent_volume_claim_volume_source,
+    },
+    ("name",),
+) | {
+    "x-kubernetes-validations": [
+        {
+            "rule": "has(self.configMap) || has(self.secret) || has(self.emptyDir) || has(self.persistentVolumeClaim)",
+            "message": "volume requires configMap, secret, emptyDir, or persistentVolumeClaim",
+        }
+    ]
+}
+volume_mount = obj(
+    {
+        "name": name,
+        "mountPath": name,
+        "readOnly": {"type": "boolean"},
+        "subPath": string(),
+        "subPathExpr": string(),
+        "mountPropagation": string(),
+        "recursiveReadOnly": string(),
+    },
+    ("name", "mountPath"),
+)
 voicemail_email = obj(
     {
         "enabled": {"type": "boolean", "default": False},
@@ -313,6 +364,8 @@ SPECS = {
             "rtp": asterisk_config_overlay,
             "env": array(env_var),
             "envFrom": array(env_from_source),
+            "extraVolumes": array(volume),
+            "extraVolumeMounts": array(volume_mount),
             "service": obj(
                 {
                     "annotations": {"type": "object", "additionalProperties": string()},
@@ -325,7 +378,15 @@ SPECS = {
             {
                 "rule": "!has(self.applications) || !has(self.applications.voicemail) || !self.applications.voicemail.enabled || has(self.databaseSecretRef)",
                 "message": "voicemail requires databaseSecretRef",
-            }
+            },
+            {
+                "rule": "!has(self.extraVolumes) || self.extraVolumes.all(v, v.name != 'config')",
+                "message": 'extraVolumes name "config" is reserved',
+            },
+            {
+                "rule": "!has(self.extraVolumeMounts) || self.extraVolumeMounts.all(m, has(self.extraVolumes) && self.extraVolumes.exists(v, v.name == m.name))",
+                "message": "extraVolumeMounts name must match an extraVolumes name",
+            },
         ]
     },
     "VoicemailMailbox": obj(

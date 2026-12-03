@@ -21,6 +21,8 @@ FIELD_SECTIONS = {
         "extensions": "AsteriskPool extensions.conf",
         "pjsip": "AsteriskPool pjsip.conf",
         "rtp": "AsteriskPool rtp.conf",
+        "extraVolumes": "AsteriskPool extra volumes",
+        "extraVolumeMounts": "AsteriskPool extra volume mounts",
     },
 }
 
@@ -120,8 +122,14 @@ def render_crd(crd: dict[str, Any]) -> str:
         lines.append(f"| {field} | {field_type} | {is_required} | {field_constraints} |")
 
     for field_name, title in FIELD_SECTIONS.get(names["kind"], {}).items():
-        prefix = f"`spec.{field_name}"
-        section_rows = [row for row in rows if row[0] == f"`spec.{field_name}`" or row[0].startswith(prefix + ".")]
+        exact = f"`spec.{field_name}`"
+        nested_object = f"`spec.{field_name}."
+        nested_array = f"`spec.{field_name}["
+        section_rows = [
+            row
+            for row in rows
+            if row[0] == exact or row[0].startswith(nested_object) or row[0].startswith(nested_array)
+        ]
         if not section_rows:
             continue
         lines.extend(

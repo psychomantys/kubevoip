@@ -6,6 +6,10 @@ All notable changes to KubeVoIP are documented in this file.
 
 ### Added
 
+- AsteriskPool `spec.extraVolumes` and `spec.extraVolumeMounts` accept
+  Kubernetes core/v1-shaped Volume / VolumeMount objects and append them to the
+  Asterisk StatefulSet after the operator-managed `config` Secret. The volume
+  name `config` remains reserved.
 - `SIPGateway.spec.fix.aggressiveSbcPrivateContact.enabled` (default `true`)
   to recover ACK/BYE when aggressive SBCs replace a private Asterisk `Contact`
   with the public edge address, including Contact rewrite on AsteriskPool `2xx`

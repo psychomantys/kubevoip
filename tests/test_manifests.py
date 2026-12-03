@@ -24,6 +24,14 @@ def test_platform_crds_are_structural():
     assert spec_properties["envFrom"]["type"] == "array"
     assert "configMapRef" in spec_properties["envFrom"]["items"]["properties"]
     assert "secretRef" in spec_properties["envFrom"]["items"]["properties"]
+    assert spec_properties["extraVolumes"]["type"] == "array"
+    assert spec_properties["extraVolumes"]["items"]["required"] == ["name"]
+    for source in ("configMap", "secret", "emptyDir", "persistentVolumeClaim"):
+        assert source in spec_properties["extraVolumes"]["items"]["properties"]
+    assert spec_properties["extraVolumeMounts"]["type"] == "array"
+    assert set(spec_properties["extraVolumeMounts"]["items"]["required"]) == {"name", "mountPath"}
+    for field in ("readOnly", "subPath", "subPathExpr", "mountPropagation", "recursiveReadOnly"):
+        assert field in spec_properties["extraVolumeMounts"]["items"]["properties"]
     assert spec_properties["service"]["properties"]["annotations"]["type"] == "object"
     assert spec_properties["service"]["properties"]["annotations"]["additionalProperties"]["type"] == "string"
     assert "type" not in spec_properties["service"]["properties"]
