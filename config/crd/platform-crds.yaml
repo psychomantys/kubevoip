@@ -731,10 +731,7 @@ spec:
                       - claimName
                   required:
                   - name
-                  x-kubernetes-validations:
-                  - rule: has(self.configMap) || has(self.secret) || has(self.emptyDir)
-                      || has(self.persistentVolumeClaim)
-                    message: volume requires configMap, secret, emptyDir, or persistentVolumeClaim
+                maxItems: 32
               extraVolumeMounts:
                 type: array
                 items:
@@ -755,6 +752,7 @@ spec:
                   required:
                   - name
                   - mountPath
+                maxItems: 64
               service:
                 type: object
                 properties:
@@ -766,12 +764,6 @@ spec:
             - rule: '!has(self.applications) || !has(self.applications.voicemail)
                 || !self.applications.voicemail.enabled || has(self.databaseSecretRef)'
               message: voicemail requires databaseSecretRef
-            - rule: '!has(self.extraVolumes) || self.extraVolumes.all(v, v.name !=
-                ''config'')'
-              message: extraVolumes name "config" is reserved
-            - rule: '!has(self.extraVolumeMounts) || self.extraVolumeMounts.all(m,
-                has(self.extraVolumes) && self.extraVolumes.exists(v, v.name == m.name))'
-              message: extraVolumeMounts name must match an extraVolumes name
           status:
             type: object
             x-kubernetes-preserve-unknown-fields: true
